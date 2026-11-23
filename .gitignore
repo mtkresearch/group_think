@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+.venv/
+venv/
+.env
+
+# OS / editors
+.DS_Store
+.vscode/
+.idea/
+
+# Secrets: never commit API keys
+api_config.json
+
+# Outputs
+*.log
+logs/
+ckpts/
+wandb/
+runs/
+experiments/
+eval_outputs_*/
+output_inference*/
+results-bloons*/
+temp*.txt
+datagen/config_*/
+groupthink_4k_build/
+training_data/
+/data/
+datagen/data/
+training/data/
