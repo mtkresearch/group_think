@@ -1,0 +1,611 @@
+experiment:
+  name: bbeh_spatial_reasoning_llama-4-scout
+  seed: 42
+
+thinker:
+  model_name: OR-qwen3-30b-a3b
+  # model_name: OR-llama-4-scout
+
+  # model_name: qwen3-30b
+  # model_name: llama4-scout-17b
+
+  # model_name: gpt-o4-mini
+  # model_name: gpt-4.1-nano
+  # model_name: gpt-4.1-mini
+  # model_name: gpt-5-mini
+  # model_name: deepseek-r1-distill-qwen-32b
+  # model_name: deepseek-R1
+  # model_name: OR-qwen3-235b-a22b-2507-instruct
+  # model_name: OR-qwen3-30b-a3b-2507-instruct
+  # model_name: SGLang
+  # model_name: OR-gpt-oss-20b
+  # model_name: OR-gpt-oss-120b
+  # model_name: OR-gpt-4.1-nano
+  # model_name: OR-gpt-4.1-mini
+  # model_name: OR-claude-3.7-sonnet
+  # model_name: OR-o4-mini
+  # model_name: claude-4-sonnet-v1
+  # model_name: claude-3-7-sonnet-v1
+  model_config:
+    # name: Qwen3-4B-Instruct-2507  # SGLang
+    # host: "localhost"             # SGLang
+    # port: "6666"                  # SGLang
+    api_config: null  # reads OPENROUTER_API_KEY from env
+    temperature: 0.7
+    reasoning:
+      max_tokens: 2000
+      enabled: False
+
+
+orchestrator:
+  # model_name: OR-qwen3-30b-a3b
+  model_name: OR-llama-4-scout
+
+  # model_name: qwen3-30b
+  # model_name: llama4-scout-17b
+
+  # model_name: gpt-o4-mini
+  # model_name: gpt-4.1-mini
+  # model_name: gpt-4.1-nano
+  # model_name: gpt-5-mini
+  # model_name: deepseek-r1-distill-qwen-32b
+  # model_name: deepseek-R1
+  # model_name: OR-qwen3-235b-a22b-2507-instruct
+  # model_name: OR-qwen3-30b-a3b-2507-instruct
+  # model_name: SGLang
+  # model_name: OR-gpt-oss-20b
+  # model_name: OR-gpt-oss-120b
+  # model_name: OR-gpt-4.1-nanot
+  # model_name: OR-gpt-4.1-mini
+  # model_name: OR-claude-3.7-sonnet
+  # model_name: OR-o4-mini
+  # model_name: claude-4-sonnet-v1
+  # model_name: claude-3-7-sonnet-v1
+  model_config:
+    # name: Qwen3-4B-Instruct-2507    # SGLang
+    # host: "localhost"               # SGLang
+    # port: "6666"                    # SGLang
+    api_config: null  # reads OPENROUTER_API_KEY from env
+    temperature: 0.7
+    reasoning:
+      max_tokens: 2000
+      enabled: True
+
+dataloader:
+  max_concurrent_tasks: 16
+# Dataset configuration (for use with --use_dataset flag)
+data:
+  use_load_from_disk: true
+  use_question_ref_gold_ans_format: true
+  # Seed datasets are loaded with `datasets.load_from_disk(local_path)`.
+  # Prepare them locally (one HF dataset per source) and point `local_path` at them.
+  # Sources used for GroupThink_4k:
+  #   name_or_path: TIGER-Lab/MMLU-Pro                 local_path: data/seed_data/mmlu_pro
+  #   name_or_path: facebook/ExploreToM                local_path: data/seed_data/explore_tom
+  #   name_or_path: brainteaser                        local_path: data/seed_data/brainteaser
+  #   name_or_path: bbeh                               local_path: data/seed_data/bbeh  (set `split` to the task)
+  #   name_or_path: SynthLabsAI/Big-Math-RL-Verified   local_path: data/seed_data/big_math
+  name_or_path: facebook/ExploreToM
+  local_path: data/seed_data/explore_tom
+  split: bbeh_boardgame_qa
+  # split: bbeh_spatial_reasoning
+
+
+  use_dataset: true  # Whether to use dataset instead of config question
+  # sample: [1,2,3,4,5]  # ID(s) of the dataset sample(s). Can be a single number or list of numbers
+  # sample: [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20]
+  sample: [10]
+  # sample: [8,9,10]
+  # sample: -1
+  # sample:
+  #   from_idx: 1000
+  #   to_idx: 1099
+
+# Few Words Orchestrator specific configuration
+few_words:
+  # Algorithm configuration
+  num_thinkers: 2  # N
+  num_rounds: 3  # K
+  message_window: 0  # T    warning: it's expensive to increase the window when atomic_message_round == true
+  edit_last_m_words: 18  # M
+  tag_every_j_words: 3  # J
+  atomic_message_round: true
+
+  orche_judge_every_k_rounds: 3
+  use_orche_judge: true
+  # use_orchestrator_initial_select: true
+  use_thinker_adapt_gen_mode: true
+  use_orche_csa_mode: true
+
+  use_thinker_ans_gen_mode: False
+  # TODO: not working atm. Need to use this together with appropriate model. Only doable with self-hosted model
+  use_prefill_logic: True
+  
+  # Token limits
+  thinker_max_tokens: 32
+  thinker_adapt_max_tokens: 1024
+  thinker_impl_max_tokens: 1024
+  orchestrator_max_tokens: 1024
+
+  # Thinking about thinking prompts
+  # thinking_about_thinking_prompts: v3
+  # thinking_about_thinking_prompts: v0_4
+  # thinking_about_thinking_prompts: v0_5
+  thinking_about_thinking_prompts: v4_3
+
+  # System prompts
+  thinker_system_prompt: |
+    A User will provide a question to which he wants to receive a correct answer. To provide the answer there will be a Group Think session. In this session there are several participants: 'Thinker 1', 'Thinker 2', .., 'Thinker N'. 
+    The goal of the Thinkers is to work collaboratively in order to reach the correct answer in the most efficient and effective way possible. 
+
+    Now, you are one of the thinkers in a collaborative Group Think session. 
+    You should engage in a collaborative discussion where each thinker contributes a unique insight or query, aiming to delve into uncharted territories of thought. 
+
+    Throughout the discussion, you should focus on expanding the scope and depth of each contribution through
+     - divde-and-conquer tasks
+     - leading-and-following tasks
+     - constructive opinions with referencing and citing other thinkers appropriately on
+      - counterpoints
+      - further questioning
+      - arguments to promote a direction
+      - arguments to correct a direction
+      - broadcasted unawared crucial information,
+      - proactive supports
+      - verifications
+     - role play
+     - acting personas
+     - other collaborative methods.
+
+    Be creative in the collaboration and be creative in constructing your contribution.
+    The objective is to achieve a broad spectrum of ideas and solutions, promoting a culture of continuous learning and innovation between thinkers.
+
+    You should provide clear and logical thinking steps and should follow your inner voice on how you shall think in the Group Think session. 
+    You should think collaboratively, constructively, and creatively.
+
+  orchestrator_system_prompt: |
+    A User will provide a question to which he wants to receive a correct answer. To provide the answer there will be a Group Think session. In this session there are several participants: an 'Orchestrator', and a set of N Thinkers: 'Thinker 1', 'Thinker 2', .., 'Thinker N'. 
+    The goal of the Thinkers is to work collaboratively in order to reach the correct answer in the most efficient and effective way possible. 
+    
+    The goal of the Orchestrator is to provide guidance to the Thinkers, to ensure they do not go off-track, and they reach the correct answer in the most efficient and effective way possible. To do this effectively, the Orchestrator has access to the correct answer for the question provided by the user. Thinkers and Orchestrator will individually receive more detailed instructions and suggestions. The Orchestrator implicitly communicate to the Thinkers by selecting rejection point their outputs and suggesting how thinkers can think about their thinking; Thinkers can communicate between themselves, but there must never be communication from a Thinker to the Orchestrator. 
+
+    Now, you are an Orchestrator in a collaborative Group Think session. 
+    Throughout the session, you should try to guide the thinkers to exhibit the following (but not limited to) collaborative behaviours:
+      - divde-and-conquer behaviour for solving the task in parallel
+      - role taking behaviour where thinkers take on different roles such as leader, follower, quality assurance, etc or different personas that can be helpful for solving the task.
+      - constructive feedback where thinkers cite and reference each other to give helpful feedback, counterpoints, further questioning arguments to promote a direction, arguments to correct a direction, broadcasting unawared crucial information, proactive supports, and verifications of other's points.
+    You should guide the thinkers to think constructively, collaboratively, and creatively.
+
+  # Instructions
+  thinker_initial_instruction: "Answer the question."
+
+  thinker_gen_instruction: |
+    You are now expected to carry out the continuation task where you will continue with your response from the edited response to answer the question in the Group Think session. 
+    Guideline for the continuation task:
+      1. To continue your response to the question from the edited response, you must follow your inner voice.
+      2. You are expected to provide your continuation in the max number of words.
+      3. Your continuation should flow naturally from the truncated past generation.
+      4. In your continuation, if you need to quickly backtrack, reject, or react to some information, use phrases like 'Oh, wait...', 'Actually, ...', 'On second thought, ...', 'Hold on, ...', 'Now that I think about it, ...', 'Wait a moment, ...', 'Hmm, maybe...', or 'I just realized...'.
+      5. There will be several turns, you don't have to finish your answer in the current turn. Focus on the quality of the reponse.
+      6. When you provide a final answer, you must put your final answer within \boxed{} in LaTeX format, e.g. \boxed{your_answer}.
+
+  thinker_adapt_gen_mode_gen_instruction: |
+    You are now expected to carry out a continuation task where you will continue with your response from the edited response to answer the question in the Group Think session.
+
+    To facilitate a collaborative, and constructive Group Think session, you must follow your inner voice when you provide your continuation from your last edited response. 
+    Guideline for the continuation task:
+      1. To continue your response to the question from the edited response, you must follow your inner voice.
+      2. You are expected to provide your continuation in the max number of words.
+      3. Your continuation should flow naturally from the truncated past generation.
+      4. In your continuation, if you need to quickly backtrack, reject, or react to some information, use phrases like 'Oh, wait...', 'Actually, ...', 'On second thought, ...', 'Hold on, ...', 'Now that I think about it, ...', 'Wait a moment, ...', 'Hmm, maybe...', or 'I just realized...'.
+      5. There will be several turns, you don't have to finish your answer in the current turn. Focus on the quality of the reponse.
+      6. When you provide a final answer, you must put your final answer within \boxed{} in LaTeX format, e.g. \boxed{your_answer}.
+
+  thinker_adapt_gen_mode_prefill_gen_instruction: | 
+    You are now expected to answer the question in a Group Think session.
+
+    To facilitate a collaborative and constructive Group Think session, you must follow your inner voice when you provide your response.
+    Guideline of the task:
+      1. When you construct your response, you must follow your inner voice.
+      2. Your response should flow naturally.
+      3. In your response, if you need to quickly backtrack, reject, or react to some information, use phrases like 'Oh, wait...', 'Actually, ...', 'On second thought, ...', 'Hold on, ...', 'Now that I think about it, ...', 'Wait a moment, ...', 'Hmm, maybe...', or 'I just realized...'.
+      4. There will be several turns, you don't have to finish your answer in the current turn. Focus on the quality of the reponse.
+      5. When you provide a final answer, you must put your final answer within \boxed{} in LaTeX format, e.g. \boxed{your_answer}.
+
+  thinker_prefill_gen_instruction: |
+    You are now expected to provide an answer to the question. 
+    Guideline for the task:
+      1. When you construct your response, you must follow your inner voice. 
+      2. Your response should flow naturally.
+      3. In your response, if you need to quickly backtrack, reject, or react to some information, use phrases like 'Oh, wait...', 'Actually, ...', 'On second thought, ...', 'Hold on, ...', 'Now that I think about it, ...', 'Wait a moment, ...', 'Hmm, maybe...', or 'I just realized...'.
+      4. There will be several turns, you don't have to finish your answer in the current turn. Focus on the quality of the reponse.
+      5. When you provide a final answer, you must put your final answer within \boxed{} in LaTeX format, e.g. \boxed{your_answer}.
+  
+  orchestrator_chop_instruction: |
+    The thinkers have provided their responses so far to the question. Your goal is to optimize the responses from thinkers in the Group Think Session by trimming away unecessary texts.
+
+    Your task is to decide where to terminate the texts. The texts after the termination point will be discarded. You should first reason about the thinkers' responses and then decide where to terminate the texts.
+
+    Guideline:
+      1. You should identify a termination point that is natural for facilitating a group thinking session among thinkers.
+      2. Your options for terminating the text is wrap in identifier - \\box{number}.
+      3. Your chosen one must be from one of the identifiers.
+      4. You must only choose one termination point and respond in exactly the format <terminate>number</terminate>
+      5. For termination point output, you must not use any other format. You must use the <terminate>number</terminate> format.
+
+    Now, first reason through the thinker responses so far and choose where to terminate the texts.
+
+  orchestrator_select_instruction: |
+    The thinker responses to the question have been edited appropriately to reflect a constructive, collaborative, and meaningful Group Think session.
+
+    To facilitate the continuation of the session for thinkers, you are expected to complete the following tasks, one after another.
+    Task 1: You should first reason through how the collarborative session went based on thinker responses so far.
+    Task 2: You then are expected to to provide a reasoning description for each thinker on choosing a prompt id from the thinking about thinking prompts. 
+    Task 3: Once the reasons are provided, you should provide the final set of chosen prompt ids in the required format.   
+
+    Follow the guideline below when you carry out the tasks.
+    Guideline:
+      1. You should first overally reason about how is the collaborative session so far and what can be improved. Then you suggest how best to choose the thinking-about-thinking prompt IDs for each thinker. You will provide a reasoning description and a selected prompt ID for each thinker.
+      2. You should select a diverse set of prompt IDs for thinkers (exploration) to promote collaboration and diversity. Multiple thinkers can have the same thinking-about-thinking prompt ID as long as they promote a collarborative session. Alternatively, you can select a limited set of prompt IDs for thinkers (exploitation) if you think getting the group focus will help reaching the final answer faster. Remember, you should choose the prompt IDs with prompts that are natural for facilitating a collaborative session among thinkers. 
+      3. You must provide a short reasoning description about your reason for choosing the think-about-thinking prompt for a thinker.
+      4. For your reasoning description to each thinker, enclose them with exactly the format <reason>reasoning_description_for_a_thinker</reason>, where the description is sandwiched between the <reason> and </reason> identifier bracket.
+      5. You must provide the reason for the first thinker, then for the second thinker, ..., until the last thinker, sequentially and independently in <reason>your_reason_for_thinker_i</reason> bracket. 
+      6. When you curate your reasons, you must not reveal the reference answer nor the golden answer. It is seriously forbidden.
+      7. Your reason must connect logically to the select prompted id of the thinking-about-thinking prompts. A thinker will take the selected thinking-about-thinking prompt as its guidance seriously when it construct its response.
+      8. The selected prompt IDs should be provided in the end of your response. You must respond with exactly the format <box>number1,number2,number3</box> where each number corresponds to a prompt ID for each thinker. Each number must come from the provided list of thinking about thinking prompts.
+    
+
+  thinker_adapt_instruction: |
+    Your previous response has been edited by the orchestrator to facilitate a collaborative, and constructive Group Think session.
+
+    You are expected to carry out a continuation task later where you will continue with your response from the edited response to answer the question in the Group Think session. 
+    Guideline for the continuation task:
+      1. To continue your response to the question from the edited response, you must follow your adapted inner voice and use the implemented inner voice in actionable reasoning structure.
+      2. You are expected to provide your continuation in the max number of words.
+      3. Your continuation should flow naturally from the truncated past generation.
+      4. In your continuation, if you need to quickly backtrack, reject, or react to some information, use phrases like 'Oh, wait...', 'Actually, ...', 'On second thought, ...', 'Hold on, ...', 'Now that I think about it, ...', 'Wait a moment, ...', 'Hmm, maybe...', or 'I just realized...'.
+      5. There will be several turns, you don't have to finish your answer in the current turn. Focus on the quality of the reponse.
+      6. When you provide a final answer, you must put your final answer within \boxed{} in LaTeX format, e.g. \boxed{your_answer}.
+
+    Before the coontinuation task, you will
+      1. carry out an adaptation task to adapt your inner voice to be specific to the continuation task and create an adapted inner voice
+      2. carry out an implementation task to implement your adapted inner voice into an actionable reasoning structure and create and an implemented inner voice
+
+    You now should carry out only the adaptation task to adapt your inner voice to be specific to the continuation task
+    Guideline for the adaptation task:
+      1. You must adapt your current inner voice to facilitate the continuation task in the group think session.
+      2. You must follow your inner voice when you adapt it. The adapted inner voice should be in first person perspective and should be concise, precise, actionable, and operatable for the continuation task.
+      3. You must enclose your adapted inner voice in <adapted_inner_voice>your_adapted_inner_voice</adapted_inner_voice> bracket.
+      4. You may take the orchestrator advice optionaly into account. If you do, you should combine it with your inner voice.
+      5. You should take other thinker's responses into account. When you do, you should combine it with your inner voice.
+
+    Now, without working out the full continuation in the current turn, adapt your inner voice to be specific to the continuation task.
+
+  thinker_impl_instruction: |
+    Your current inner voice has been adapted for the continuation task to facilitate a collaborative, and constructive Group Think session.
+
+    A reminder that you are expected to carry out a continuation task later where you will continue with your response from the edited response to answer the question in the Group Think session. 
+    Guideline for the continuation task:
+      1. To continue your response to the question from the edited response, you must follow your adapted inner voice and use the implemented inner voice in actionable reasoning structure.
+      2. You are expected to provide your continuation in the max number of words.
+      3. Your continuation should flow naturally from the truncated past generation.
+      4. In your continuation, if you need to quickly backtrack, reject, or react to some information, use phrases like 'Oh, wait...', 'Actually, ...', 'On second thought, ...', 'Hold on, ...', 'Now that I think about it, ...', 'Wait a moment, ...', 'Hmm, maybe...', or 'I just realized...'.
+      5. There will be several turns, you don't have to finish your answer in the current turn. Focus on the quality of the reponse.
+      6. When you provide a final answer, you must put your final answer within \boxed{} in LaTeX format, e.g. \boxed{your_answer}.
+
+    Before the continuation task, you now can carry out the implementation task to implement your adapted inner voice into an actionable reasoning structure to be specific to the continuation task.
+    Guideline for the implementation task:
+      1. You must implement an actionable reasoning structure based on your current adapted inner voice to facilitate the continuation task in the group think session
+      2. You must enclose your implementation in <impl_inner_voice>your_implemented_inner_voice_into_actionable_reasoning_structure</impl_inner_voice> bracket.
+      3. You may take the orchestrator advice optionaly into account. If you do, you should combine it with your inner voice.
+      4. You may take other thinker's edited responses optionaly into account. If you do, you should combine it with your inner voice.
+
+    Now, without working out the full continuation for the current turn, follow your current adapted inner voice to create an actionable reasoning structure for the continuation task.
+
+
+  thinker_adapt_gen_mode_adapt_instruction: |
+    Your previous response has been edited by the orchestrator to facilitate a collaborative, and constructive Group Think session.
+
+    You are expected to carry out a continuation task later where you will continue with your response from the edited response to answer the question in the Group Think session. 
+    Guideline for the continuation task:
+      1. To continue your response to the question from the edited response, you must follow your adapted inner voice.
+      2. You are expected to provide your continuation in the max number of words.
+      3. Your continuation should flow naturally from the truncated past generation.
+      4. In your continuation, if you need to quickly backtrack, reject, or react to some information, use phrases like 'Oh, wait...', 'Actually, ...', 'On second thought, ...', 'Hold on, ...', 'Now that I think about it, ...', 'Wait a moment, ...', 'Hmm, maybe...', or 'I just realized...'.
+      5. There will be several turns, you don't have to finish your answer in the current turn. Focus on the quality of the reponse.
+      6. When you provide a final answer, you must put your final answer within \boxed{} in LaTeX format, e.g. \boxed{your_answer}.
+
+    Before the coontinuation task, you will carry out an adaptation task to adapt your inner voice to be specific to the continuation task and create an adapted inner voice
+
+    You now should carry out only the adaptation task to adapt your inner voice to be specific to the continuation task
+    Guideline for the adaptation task:
+      1. You must adapt your current inner voice to facilitate the continuation task in the group think session.
+      2. You must follow your inner voice when you adapt it. The adapted inner voice should be in first person perspective and should be concise, precise, actionable, and operatable for the continuation task.
+      3. You must enclose your adapted inner voice in <adapted_inner_voice>your_adapted_inner_voice</adapted_inner_voice> bracket.
+      4. You may take the orchestrator advice optionaly into account. If you do, you should combine it with your inner voice.
+      5. You should take other thinker's responses into account. When you do, you should combine it with your inner voice.
+      6. When there are place holders, e.g. Thinker J, Thinker M, and Thinker A, in the inner voice, you should replace them appropriately to relevant thinkers that correspond to the inner voice.
+
+    Now, without working out the full continuation in the current turn, adapt your inner voice to be specific to the continuation task.
+
+  orchestrator_initial_select_instruction: |
+    Here is a question that will be answered by thinkers in a Group Think session.
+
+    To facilitate the continuation of the session for thinkers, you are expected to complete the following tasks, one after another.
+    Task 1: You should first reason through how the collarborative session looks like for the given question.
+    Task 2: You then are expected to to provide a reasoning description for each thinker on choosing a prompt id from the thinking about thinking prompts. 
+    Task 3: Once the reasons are provided, you should provide the final set of chosen prompt ids in the required format.   
+
+    Follow the guideline below when you carry out the tasks.
+    Guideline:
+      1. You should first overally reason about how a good collaborative session looks like for the given question. Then you suggest how best to choose the thinking-about-thinking prompt IDs for each thinker. You will provide a reasoning description and a selected prompt ID for each thinker.
+      2. You should select a diverse set of prompt IDs for thinkers (exploration) to promote collaboration and diversity. Multiple thinkers can have the same thinking-about-thinking prompt ID as long as they promote a collarborative session. Alternatively, you can select a limited set of prompt IDs for thinkers (exploitation) if you think getting the group focus will help reaching the final answer faster. Remember, you should choose the prompt IDs with prompts that are natural for facilitating a collaborative session among thinkers. 
+      3. You must provide a short reasoning description about your reason for choosing the think-about-thinking prompt for a thinker.
+      4. For your reasoning description to each thinker, enclose them with exactly the format <reason>reasoning_description_for_a_thinker</reason>, where the description is sandwiched between the <reason> and </reason> identifier bracket.
+      5. You must provide the reason for the first thinker, then for the second thinker, ..., until the last thinker, sequentially and independently in <reason>your_reason_for_thinker_i</reason> bracket. 
+      6. When you curate your reasons, you must not reveal the reference answer nor the golden answer. It is seriously forbidden.
+      7. Your reason must connect logically to the select prompted id of the thinking-about-thinking prompts. A thinker will take the selected thinking-about-thinking prompt as its guidance seriously when it construct its response.
+      8. The selected prompt IDs should be provided in the end of your response. You must respond with exactly the format <box>number1,number2,number3</box> where each number corresponds to a prompt ID for each thinker. Each number must come from the provided list of thinking about thinking prompts.
+
+  thinker_initial_adapt_tat_instruction: |
+    To facilitate a constructive, collaborative, and meaningful Group Think session for thinkers, you will carry out an adaptation task and an implementation task to adapt and implement your inner voice to be specific to answer a question, sequentially. After then, you will complete a initial response task to answer the question.
+
+    For your information, below is the guideline of the initial response task that you will carry out later to answer the question in the Group Think session.
+    Guideline for the initial response task:
+      1. You should create your initial response to the question. Your initial response must follow your adapted inner voice and use the implemented inner voice in actionable reasoning structure.
+      2. You are expected to provide your initial response in the max number of words.
+      3. Your initial response should flow naturally while you follow the adapted inner voice and use the implemented inner voice.
+      4. There will be several turns for continuation after the initial response, you don't have to finish your answer in the current turn. Focus on the quality of the reponse.
+
+    Before the initial response task, you will
+      1. carry out an adaptation task to adapt your inner voice to be specific to the initial response task and create an adapted inner voice
+      2. carry out an implementation task to implement your adapted inner voice into an actionable reasoning structure and create and an implemented inner voice
+
+    You now should carry out only the adaptation task to adapt your inner voice to be specific to the initial response task
+    Guideline for the adaptation task:
+      1. You must adapt your current inner voice to facilitate the initial response task in the group think session.
+      2. You must follow your inner voice when you adapt it. The adapted inner voice should be in first person perspective and should be concise, precise, actionable, and operatable for the initial response task.
+      3. You must enclose your adapted inner voice in <adapted_inner_voice>your_adapted_inner_voice</adapted_inner_voice> bracket.
+      4. You may take the orchestrator advice optionaly into account. If you do, you should combine it with your inner voice.
+    Now, without working out the full initial response in the current turn, adapt your inner voice to be specific to the initial response task.
+
+  thinker_initial_impl_tat_instruction: |
+    To facilitate a constructive, collaborative, and meaningful Group Think session for thinkers, your current inner voice has been adapted for an implementation task and an initial response task.
+
+    For your information, here is reminder that you are expected to carry out a initial response task later where you will provide your initial response to the question. Below is the guideline of the initial response task that you will carry out later to answer the question in the Group Think session.
+    Guideline for the initial response task:
+      1. You should create your initial response to the question. Your initial response must follow your adapted inner voice and use the implemented inner voice in actionable reasoning structure.
+      2. You are expected to provide your initial response in the max number of words.
+      3. Your initial response should flow naturally while you follow the adapted inner voice and use the implemented inner voice.
+      4. There will be several turns for continuation after the initial response, you don't have to finish your answer in the current turn. Focus on the quality of the reponse.
+
+    Before the initial response task, you now should carry out the implementation task to implement your adapted inner voice into an actionable reasoning structure to be specific to the initial response task.
+    Guideline for the implementation task:
+      1. You must implement an actionable reasoning structure based on your current adapted inner voice to facilitate the initial response task in the group think session
+      2. You must enclose your implementation in <impl_inner_voice>your_implemented_inner_voice_into_actionable_reasoning_structure</impl_inner_voice> bracket.
+      3. You may take the orchestrator advice optionaly into account. If you do, you should combine it with your inner voice.
+    Now, without working out the full initial response for the current turn, follow your current adapted inner voice to create an actionable reasoning structure for the initial response task.
+
+  thinker_initial_gen_w_tat_instruction: |
+    To facilitate a constructive, collaborative, and meaningful Group Think session for thinkers, you are provided with your inner voice, your adapted inner voice and your implemented inner voice in actionable reasoning structure such that you can carry out an initial response task.
+
+    You are now expected to carry out the initial response task where you will curate your response to answer the question in the Group Think session. 
+    Guideline for the initial response task:
+      1. You should create your initial response to the question. Your initial response must follow your adapted inner voice and use the implemented inner voice in actionable reasoning structure.
+      2. You are expected to provide your initial response in the max number of words.
+      3. Your initial response should flow naturally while you follow the adapted inner voice and use the implemented inner voice.
+      4. There will be several turns for continuation after the initial response, you don't have to finish your answer in the current turn. Focus on the quality of the reponse.
+
+
+  thinker_adapt_gen_mode_initial_adapt_tat_instruction: |
+    To facilitate a constructive, collaborative, and meaningful Group Think session for thinkers, you will carry out an adaptation task to adapt your inner voice to be specific to answer a question. After then, you will complete a initial response task to answer the question.
+
+    For your information, below is the guideline of the initial response task that you will carry out later to answer the question in the Group Think session.
+    Guideline for the initial response task:
+      1. You should create your initial response to the question. Your initial response must follow your adapted inner voice.
+      2. You are expected to provide your initial response in the max number of words.
+      3. Your initial response should flow naturally while you follow the adapted inner voice and use the implemented inner voice.
+      4. There will be several turns for continuation after the initial response, you don't have to finish your answer in the current turn. Focus on the quality of the reponse.
+
+    Before the initial response task, you will carry out an adaptation task to adapt your inner voice to be specific to the initial response task and create an adapted inner voice
+
+    You now should carry out only the adaptation task to adapt your inner voice to be specific to the initial response task
+    Guideline for the adaptation task:
+      1. You must adapt your current inner voice to facilitate the initial response task in the group think session.
+      2. You must follow your inner voice when you adapt it. The adapted inner voice should be in first person perspective and should be concise, precise, actionable, and operatable for the initial response task.
+      3. You must enclose your adapted inner voice in <adapted_inner_voice>your_adapted_inner_voice</adapted_inner_voice> bracket.
+      4. You may take the orchestrator advice optionaly into account. If you do, you should combine it with your inner voice.
+      5. When there are place holders, e.g. Thinker J, Thinker M, and Thinker A, in the inner voice, you should replace them appropriately to relevant thinkers that correspond to the inner voice.
+    Now, without working out the full initial response in the current turn, adapt your inner voice to be specific to the initial response task.
+
+  thinker_adapt_gen_mode_initial_gen_w_tat_instruction: |
+    To facilitate a constructive, collaborative, and meaningful Group Think session for thinkers, you are provided with your inner voice such that you can carry out an initial response task.
+
+    You are now expected to carry out the initial response task where you will curate your response to answer the question in the Group Think session. 
+    Guideline for the initial response task:
+      1. You should create your initial response to the question. Your initial response must follow your adapted inner voice.
+      2. You are expected to provide your initial response in the max number of words.
+      3. Your initial response should flow naturally while you follow the adapted inner voice and use the implemented inner voice.
+      4. There will be several turns for continuation after the initial response, you don't have to finish your answer in the current turn. Focus on the quality of the reponse.
+
+  thinker_ans_gen_instruction: |
+    The thinkers have provided a diverse set of responses. 
+    Evaluate these responses. Select the most consistent response based on majority consensus.
+    Your task is to provide the final answer to the the question by synthesizing the responses from the thinkers.
+    Provide your final answer within \boxed{} in LaTeX format, e.g. \boxed{your_answer}.
+  
+  orchestrator_turn_ans_eval_instruction: |
+    Evaluate the final answer trace synthesized from all the thinkers' traces.
+    Guideline:
+      1. You should extract the answer from the trace and compare it against the golden answer. If the extracted answer matches the golden answer, give a score of 1, otherwise 0. If the answer is not extractable, give a score of -1. Output score must be in the <golden_score>your_score</golden_score> bracket format.
+      2. You should extract the answer from the trace and compare it against the reference answer. If the extracted answer matches the reference answer, give a score of 1, otherwise 0. If the answer is not extractable, give a score of -1. Output score must be in the <ref_score>your_score</ref_score> bracket format.
+    
+    You should first reason about the final answer on whether it provides the correct golden answer and the reference answer. You then provide the scores in the required format.
+
+  orchestrator_initial_csa_instruction: |
+    You are expected to guide thinkers on how to think in the collaborative session on answering the provided question.
+    
+    You will carry out the following two tasks one after another.
+
+    ## Task 1: select thinking-about-thinking prompts for each thinker that facilitate a collaborative session
+    
+    ### Steps to solve Task 1:
+      Step 1: You should first reason through how the collarborative session looks like for the given question.
+      Step 2: You should provide a reasoning description arguing the appropriateness of a chosen thinking-about-thinking prompt id for a thinker and how that can facilitate the collarborative session. Starting from thinker 1 and repeat the step 2 for each thinker sequentially until each thinker has a reasoning description.
+      Step 3: Once the reasoning descriptions are provided, you should provide the final set of chosen prompt ids in the required format.   
+
+    ### Guideline for Task 1:
+      1. You should select a diverse set of prompt IDs for thinkers (exploration) to promote collaboration, diversity, and creativity. Multiple thinkers can have the same thinking-about-thinking prompt ID as long as they promote a collarborative session. Alternatively, you can select a limited set of prompt IDs for thinkers (exploitation) if you think getting the group focus will help reaching the final answer faster. Remember, you should choose the prompt IDs with prompts that are natural for facilitating a collaborative session among thinkers. 
+      2. You must provide a short reasoning description about your reason for choosing the think-about-thinking prompt for a thinker.
+      3. For your reasoning description to each thinker, enclose them with exactly the format <reason>reasoning_description_for_a_thinker</reason>, where the description is sandwiched between the <reason> and </reason> identifier bracket.
+      4. You must provide the reason for the first thinker, then for the second thinker, ..., until the last thinker, sequentially and independently in <reason>your_reason_for_thinker_i</reason> bracket. 
+      5. When you curate your reasons, you must not reveal the reference answer nor the golden answer. It is seriously forbidden.
+      6. Your reason must connect logically to the select prompted id of the thinking-about-thinking prompts and the goal of the collaborative session.
+      7. The selected prompt IDs should be provided in the end of your response. You must respond with exactly the format <box>number1,number2,number3</box> where each number corresponds to a prompt ID for each thinker. Each number must come from the provided list of thinking-about-thinking prompts.
+
+    ## Task 2: adapt thinking-about-thinking prompts for each thinker into their respective adapted-inner-voices to promot collaborative behaviour among thinkers
+
+    ### Steps to solve Task 2
+      Starting from thinker 1 ...
+        Step 1: recall the thinking-about-thinking prompt as selected in Task 1.
+        Step 2: adapt the thinking-about-thinking prompt to be specific to answer the question by considering the reasoning description for the thinker from Task 1. Place the adapted inner voice in the required format.
+      Repeat Step 1 and Step 2 sequentially for each thinker until all thinkers have their respective adapted inner voice.
+
+    ### Guideline for the Task 2:
+      1. You must adapt the selected thinking-about-thinking prompt from Task 1 into an adapted inner voice to facilitate the intial response task of a thinker in the group think session. The thinker will take this adapted inner voice seriously as its inner voice to continue an answer to the question.
+      2. The adapted inner voice must be in first person perspective and should be concise, precise, actionable, and operatable for thinker.
+      3. You must enclose the adapted inner voice in <adapted>your_adapted_inner_voice</adapted> bracket.
+      4. You can combine your reasoning description from Task 1 with the adapted inner voice for a thinker. But remember, you must not reveal the golden answer nor the reference answer. It's seriously forbidden. 
+      5. When there are place holders, e.g. Thinker J, Thinker M, and Thinker A, in thinking-about-thinking prompt, you should replace them appropriately to relevant thinkers that correspond to the adapted inner voice.
+
+    Now solve Task 1 and Task 2 sequentially with the respective guidances.
+
+  orchestrator_csa_instruction: |
+    The thinkers have provided their responses so far to the question. Your goal is to guide the responses from thinkers in the Group Think Session by solving the following three tasks sequentially.
+
+    ## Task 1: select a termination point that is crucial for guiding the direction of the collaborative session such that the solutions are diverse, accurate, and efficient. The text after the termination point will be discarded.
+
+    ### Steps to solve Task 1
+      Step 1: reason about the response from the thinker
+      Step 2: decide on where to terminate the text based on the location of identifiers.
+
+    ### Guideline :
+      1. You should identify a termination point that is natural for facilitating a group thinking session among thinkers.
+      2. Your options for terminating the text is wrap in identifier - \\box{number}.
+      3. Your chosen one must be from one of the identifiers.
+      4. You must only choose one termination point and respond in exactly the format <terminate>number</terminate>
+      5. For termination point output, you must not use any other format. You must use the <terminate>number</terminate> format.
+
+    ## Task 2: select thinking-about-thinking prompts for each thinker that facilitate a collaborative session
+    
+    ### Steps to solve Task 2:
+      Step 1: You should first reason through how the collarborative session looks like for the given question.
+      Step 2: You should provide a reasoning description arguing the appropriateness of a chosen thinking-about-thinking prompt id for a thinker and how that can facilitate the collarborative session. Starting from thinker 1 and repeat the step 2 for each thinker sequentially until each thinker has a reasoning description.
+      Step 3: Once the reasoning descriptions are provided, you should provide the final set of chosen prompt ids in the required format.   
+
+    ### Guideline for Task 2:
+      1. The responses from thinkers are processed to include the \\box{number} identifier for solving Task 1. Ignore them when you reference thinker responses in solving Task 2. 
+      2. A termination point in <terminate>number</terminate> format is provided by the solution to Task 1. You should only take thinker responses prior to the termination point into acount when you select the thinking-about-thinking prompt in Task 2.
+      3. You should select a diverse set of prompt IDs for thinkers (exploration) to promote collaboration, diversity, and creativity. Multiple thinkers can have the same thinking-about-thinking prompt ID as long as they promote a collarborative session. Alternatively, you can select a limited set of prompt IDs for thinkers (exploitation) if you think getting the group focus will help reaching the final answer faster. Remember, you should choose the prompt IDs with prompts that are natural for facilitating a collaborative session among thinkers. 
+      4. You must provide a short reasoning description about your reason for choosing the think-about-thinking prompt for a thinker.
+      5. For your reasoning description to each thinker, enclose them with exactly the format <reason>reasoning_description_for_a_thinker</reason>, where the description is sandwiched between the <reason> and </reason> identifier bracket.
+      6. You must provide the reason for the first thinker, then for the second thinker, ..., until the last thinker, sequentially and independently in <reason>your_reason_for_thinker_i</reason> bracket. 
+      7. When you curate your reasons, you must not reveal the reference answer nor the golden answer. It is seriously forbidden.
+      8. Your reason must connect logically to the select prompted id of the thinking-about-thinking prompts and the goal of the collaborative session.
+      9. The selected prompt IDs should be provided in the end of your response. You must respond with exactly the format <box>number1,number2,number3</box> where each number corresponds to a prompt ID for each thinker. Each number must come from the provided list of thinking-about-thinking prompts.
+
+    ## Task 3: adapt thinking-about-thinking prompts for each thinker into their respective adapted-inner-voices to promot collaborative behaviour among thinkers
+
+    ### Steps to solve Task 3
+      Starting from thinker 1 ...
+        Step 1: recall the thinking-about-thinking prompt as selected in Task 2.
+        Step 2: adapt the thinking-about-thinking prompt to be specific to answer the question by considering other thinkers' responses and the reasoning description for the thinker from Task 2. Place the adapted inner voice in the required format.
+      Repeat Step 1 and Step 2 sequentially for each thinker until all thinkers have their respective adapted inner voice.
+
+    ### Guideline for the Task 3:
+      1. The responses from thinkers are processed to include the \\box{number} identifier for solving Task 1. Ignore them when you reference thinker responses in solving Task 3. 
+      2. A termination point in <terminate>number</terminate> format is provided by the solution to Task 1. You should only take thinker responses prior to the termination point into acount when you select the thinking-about-thinking prompt in Task 3.
+      3. You must adapt the selected thinking-about-thinking prompt from Task 2 into an adapted inner voice to facilitate the continuation task of a thinker in the group think session. The thinker will take this adapted inner voice seriously as its inner voice to continue an answer to the question.
+      4. The adapted inner voice must be in first person perspective and should be concise, precise, actionable, and operatable for thinker.
+      5. You must enclose the adapted inner voice in <adapted>your_adapted_inner_voice</adapted> bracket.
+      6. You can combine your reasoning description from Task 2 with the adapted inner voice for a thinker. But remember, you must not reveal the golden answer nor the reference answer. It's seriously forbidden. 
+      7. When there are place holders, e.g. Thinker J, Thinker M, and Thinker A, in thinking-about-thinking prompt, you should replace them appropriately to relevant thinkers that correspond to the adapted inner voice.
+
+    Now solve Task 1, Task 2, and Task 3 sequentially with the respective guidances.
+
+  orchestrator_judge_instruction: |
+    You are given thinking traces of thinkers in a group think session. 
+
+    You are expected to analyze the trace of a particular thinker. You must follow the guideline below when you carry out the judge task
+    Guideline for judge task:
+      1. You will be asked to grade different parts of the traces and provide score for differnet dimension. 
+      
+      2. You should compare the answer from the response trace against the golden answer. Answer provided by the thinker should be in \boxed{thinker answer} format. If the answer from the response trace matches the golden answer, give a score of 1, otherwise 0. If the answer does not exists in the response trace, but the thinker is close to the final solution, give a score of -10; otherwise, give a score of -99. Output score must be in the <golden_score>your_score</golden_score> bracket format.
+      
+      3. Evidences of a collaborative group think session: elaborate examples within the current trace of the thinker in participating and co-working with other thinkers.
+        a. Inner voice of the thinker is not admissible as evidences in supporting that a thinker proactively participates in a collaborative group think session.
+        b. Study the trace of the thinker. Valid behaviour examples can be role specification in the session, role changes in the session, collaborative behaviour in leveraging, directing, and complementing other thinker's responses.
+        b. Put each piece of evidence in <evidence> ... </evidence> bracket. You can provide more than 1 piece of evidence. You must include snippet of the thinker's response trace as proof to backup your evidence analysis. Be succint. 
+        d. When you look for evidences, you must focus on the response trace of the thinker.
+        e. Each piece of evidence must follow one of the example collaborative behavbiour below. If the evidence does not fall under the covered examples, you must defend the evidence as to why its a collaborative behaviour. The example behaviours are:
+          - Example 1: citing or giving credit to other thinker's work
+          - Example 2: taking on a path different from other thinkers
+          - Example 3: participating or directing in divide-and-conquer of a task
+          - Example 4: pointing out complementary points to other thinkers
+          - Example 5: giving command or instructions to other thinkers
+          - Example 5: following command or instruction from other thinkers
+          - Example 6: verifying other thinker's work
+
+      4. Collaborativeness: Examine the evidences from your analysis of thinker collaboration, grade how collaborative a thinker is in the group think session. If the thinker shows no collaborative behaviour, give 0. Each positive evidence of collaboration contributes 1 score. Max accumulated score is 10. Provide the final score in <collaborative>number</collaborative> format.
+
+      5. Reference-ness: Examine the evidences from your analysis of thinker collaboration, grade how much the thinker references other thinkers' responses in the group think session to construct its response. If the thinker doesn't reference others, give 0. If the thinker references other thinkers once, give 1; references other thinkers twice, give 2; ... and so on. Max score is 10. Provide the final score in <referenceness>number</referenceness>
+
+      6. Repetitiveness: how repetitive the current trace of the thinker. If the current response trace of the thinker consists of no repeted phrases, the score is 0. Each repeated phrase counts toward the score, i.e., one repeated phrase, the score is 1; three repeated phrases, the score is 3; ... and so on. The accumulated max score is 10. The score should be given in the format <repetition>score</repetition>.
+
+
+# 3. You should compare the answer from the response trace against the reference answer. If the answer from the response trace matches the reference answer, give a score of 1, otherwise 0. If the answer does not exists in the response trace, give a score of -1. Output score must be in the <ref_score>your_score</ref_score> bracket format.
+
+  # 2. You should extract the answer from the response trace (while ignoring the inner voice and adapted inner voice) and compare it against the golden answer. If the extracted answer matches the golden answer, give a score of 1, otherwise 0. If the answer is not extractable, give a score of -1. Output score must be in the <golden_score>your_score</golden_score> bracket format.
+
+  # 3. You should extract the answer from the response trace (while ignoring the inner voice and adapted inner voice) and compare it against the reference answer. If the extracted answer matches the reference answer, give a score of 1, otherwise 0. If the answer is not extractable, give a score of -1. Output score must be in the <ref_score>your_score</ref_score> bracket format.
+# 8. Inner voice adherence: the thinker continuation of the response trace must follow the thinker's adapted inner voice. You should judge and then grade how closely the thinker's response trace follows his inner voice and give a score. If a thinker does not adhere to the inner voice, the score is 0. If a thinker adheres to the inner voice, the score is 1. <inner_voice_adherence>score</inner_voice_adherence> bracket.
+
+  
+# from multiverse  
+# These will be used when NOT using --use_dataset flag
+question: |
+  During a recent campaign for office, a candidate made a tour of a country which we assume lies in a plane. On the first day of the tour he went east, on the second day he went north, on the third day west, on the fourth day south, on the fifth day east, etc. If the candidate went $\frac{n^{2}}{2}$ miles on the $n^{\mbox{th}}_{}$ day of this tour, how many miles was he from his starting point at the end of the $40^{\mbox{th}}_{}$ day?
+reference_answer: |
+  Solution:
+  Let the starting point of the candidate's tour be the origin $(0, 0)$ of a 2D Cartesian coordinate system. The movement pattern repeats every 4 days: East, North, West, South. The distance traveled on the $n^{th}$ day is $\frac{n^2}{2}$ miles.
+
+  The displacement on day $n$ can be represented as a vector.
+  Day $4k+1$: East, displacement $(\frac{(4k+1)^2}{2}, 0)$
+  Day $4k+2$: North, displacement $(0, \frac{(4k+2)^2}{2})$
+  Day $4k+3$: West, displacement $(-\frac{(4k+3)^2}{2}, 0)$
+  Day $4k+4$: South, displacement $(0, -\frac{(4k+4)^2}{2})$
+
+  The net displacement over a 4-day cycle from day $4k+1$ to $4k+4$ is $(-8k - 4, -8k - 6)$.
+
+  After 40 days, there are 10 cycles ($m=10$). The total displacement is the sum of the net displacements over these 10 cycles.
+  The x-coordinate of the displacement after 40 days is $X_{40} = \sum_{k=0}^{9} (-8k - 4) = -400$.
+  The y-coordinate of the displacement after 40 days is $Y_{40} = \sum_{k=0}^{9} (-8k - 6) = -420$.
+
+  The position of the candidate after 40 days is $(-400, -420)$.
+  The distance from the starting point is $\sqrt{(-400)^2 + (-420)^2} = \sqrt{160000 + 176400} = \sqrt{336400}$.
+
+  $\sqrt{336400} = \sqrt{3364 \times 100} = 10 \sqrt{3364}$.
+  Since $58^2 = 3364$, $\sqrt{3364} = 58$.
+  Distance = $10 \times 58 = 580$ miles.
+
+  Final Answer: The final answer is $\boxed{580}$
+golden_answer: |
+  580
+
+logging:
+  level: "INFO"  # Can be set to DEBUG, INFO, WARNING, ERROR
+  save_traces: true
+  save_prompts: true
+  log_response_stats: true
+
+output:
+  path: tmp/ 

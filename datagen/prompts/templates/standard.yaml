@@ -1,0 +1,1 @@
+template: "\n## {role} workspace\n\n{content}"

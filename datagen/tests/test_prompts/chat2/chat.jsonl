@@ -1,0 +1,2 @@
+{"role": "user", "content": "Name a mammal.", "timestep": 0}
+{"role": "assistant", "content": "A dog is a mammal.", "timestep": 1}
