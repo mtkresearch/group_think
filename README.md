@@ -14,11 +14,16 @@ generated concurrently and adapt to each other at the token level.
 |---|---|---|
 | [`pilot/`](pilot) | Inference-only Group Think with off-the-shelf instruct models on enumeration, divide-and-conquer (Floyd–Warshall) and programming tasks | Latency and communication experiments (Sec. 5) |
 | [`datagen/`](datagen) | The orchestrator / thinker / judge pipeline that generates collaborative traces, plus the filtering scripts that produced GroupThink_4k | Dataset design (Sec. 3) |
+| [`training/`](training) | Group Think SFT, parallel inference with a shared KV cache, benchmark runner with baselines, and LLM-judge evaluation | Training and inference (Sec. 4), evaluation (Sec. 5) |
 
 ## Workflow
 
 ```
 datagen/run_fwo.py ──► raw traces ──► datagen/postprocess/build_groupthink_4k.sh ──► GroupThink_4k
+
+training/train/train_*.sh ──► Group Think model
+    ──► training/inference/run_eval_benchmarks.sh ──► training/evaluate/run_evaluation.sh
+    ──► training/evaluate/extract_all_scores.sh  (judge score, collaborativeness, repetition)
 ```
 
 You can skip data generation and download the released dataset:
@@ -31,7 +36,7 @@ Each directory has its own README and `requirements.txt`; we recommend one envir
 
 ## Credentials
 
-Data generation calls models through
+Data generation and the LLM judge in `training/evaluate` call models through
 [OpenRouter](https://openrouter.ai). Set your key in the environment:
 
 ```bash
@@ -43,7 +48,8 @@ if you prefer a file.
 
 ## Acknowledgements
 
-The pilot experiments build on
+The training code builds on [Multiverse](https://github.com/Multiverse4FM/Multiverse) and
+[s1](https://github.com/simplescaling/s1). The pilot experiments build on
 [Large Language Monkeys](https://github.com/ScalingIntelligence/large_language_monkeys).
 
 ## Citation
