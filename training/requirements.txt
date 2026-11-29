@@ -1,0 +1,20 @@
+# Versions used for the paper. trl must stay at 0.12.x (SFTTrainer/SFTConfig API and
+# DataCollatorForCompletionOnlyLM); the inference engine indexes legacy KV-cache tuples,
+# which newer transformers releases may not support.
+# torch: install the build matching your CUDA (the paper used the NGC pytorch:25.02 image).
+transformers==4.46.1
+trl==0.12.0
+datasets==3.1.0
+accelerate==1.0.1
+tensorboard
+
+# inference / benchmark scoring
+sympy
+antlr4-python3-runtime==4.11
+pyyaml
+tqdm
+
+# evaluation (LLM judge + rule-based scorers)
+openai
+math-verify
+latex2sympy2_extended

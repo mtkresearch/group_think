@@ -1,0 +1,6 @@
+{
+    "transformer_layer_cls_to_wrap": "LlamaDecoderLayer",
+    "cpu_ram_efficient_loading": true,
+    "activation_checkpointing": true,
+    "state_dict_type": "SHARDED_STATE_DICT"
+}
