@@ -1,5 +1,5 @@
 experiment:
-  name: bbeh_spatial_reasoning_llama-4-scout
+  name: brainteaser
   seed: 42
 
 thinker:
@@ -85,27 +85,24 @@ data:
   #   name_or_path: brainteaser                        local_path: data/seed_data/brainteaser
   #   name_or_path: bbeh                               local_path: data/seed_data/bbeh  (set `split` to the task)
   #   name_or_path: SynthLabsAI/Big-Math-RL-Verified   local_path: data/seed_data/big_math
-  name_or_path: facebook/ExploreToM
-  local_path: data/seed_data/explore_tom
-  split: bbeh_boardgame_qa
-  # split: bbeh_spatial_reasoning
+  name_or_path: brainteaser
+  local_path: data/seed_data/brainteaser
 
 
   use_dataset: true  # Whether to use dataset instead of config question
   # sample: [1,2,3,4,5]  # ID(s) of the dataset sample(s). Can be a single number or list of numbers
   # sample: [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20]
-  sample: [10]
-  # sample: [8,9,10]
+  # sample: [10]
   # sample: -1
-  # sample:
-  #   from_idx: 1000
-  #   to_idx: 1099
+  sample:
+    from_idx: 0
+    to_idx: 19
 
 # Few Words Orchestrator specific configuration
 few_words:
   # Algorithm configuration
-  num_thinkers: 2  # N
-  num_rounds: 3  # K
+  num_thinkers: 4  # N (GroupThink_4k: runs with 4, 8 and 16)
+  num_rounds: 15  # K
   message_window: 0  # T    warning: it's expensive to increase the window when atomic_message_round == true
   edit_last_m_words: 18  # M
   tag_every_j_words: 3  # J
@@ -120,6 +117,7 @@ few_words:
   use_thinker_ans_gen_mode: False
   # TODO: not working atm. Need to use this together with appropriate model. Only doable with self-hosted model
   use_prefill_logic: True
+  use_open_ended_mode: false   # true only for open-ended tasks without a golden answer (debate_speeches)
   
   # Token limits
   thinker_max_tokens: 32

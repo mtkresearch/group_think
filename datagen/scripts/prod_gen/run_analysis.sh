@@ -6,4 +6,4 @@
 set -e
 
 echo "Running analysis on logs..."
-python run_analysis.py logs -o analysis
+python ./run_analysis.py logs -o analysis

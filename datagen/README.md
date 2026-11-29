@@ -20,15 +20,15 @@ In the paper the thinker is `Qwen3-30B-A3B` and the orchestrator/judge is `Llama
 |---|---|
 | `run_fwo.py` | Entry point. Runs the few-words-orchestrator (FWO) algorithm asynchronously over the samples of a dataset |
 | `fwo_algo.py` | The algorithm. `FewWordsOrcheConfig` holds its hyper-parameters; `FewWordsOrchestrator.run` is the main loop |
-| `default_config.yaml` | Models, dataset, algorithm hyper-parameters and all prompts |
+| `default_config.yaml` | Models, dataset, algorithm hyper-parameters and all prompts (base config of `generate_exp_config.py`) |
 | `thinking_about_thinking_prompts.py` | The TaT cue library |
-| `prompts/` | Prompt templates for thinkers, orchestrator and tasks |
-| `reward.py`, `bbeh_evaluator.py`, `evaluate.py` | Answer checking and judge scoring |
-| `generate_exp_config.py`, `scripts/prod_gen/` | Generate per-dataset configs and launch scripts for large runs |
+| `reward.py`, `bbeh_evaluator.py` | Rule-based answer checking and repetition scores |
+| `generate_exp_config.py`, `scripts/prod_gen/` | Generate per-dataset configs, the launch script and the analysis script for production runs |
 | `trace_visualizer_fwo.py` | Gradio viewer for generated sessions |
 | `postprocess/` | Turn raw logs into Group Think training data. `build_groupthink_4k.sh` is the exact recipe for GroupThink_4k |
-| `src/models/` | Model back-ends: OpenRouter, a self-hosted SGLang server (`SGLang`), and local Hugging Face models (`hf`) |
-| `src/data/` | Seed-dataset loaders (MMLU-Pro, ExploreToM, BrainTeaser, BBEH, Big-Math, ...) |
+| `src/models/` | Model back-ends: `OR-qwen3-30b-a3b` and `OR-llama-4-scout` on OpenRouter, or a self-hosted SGLang server (`SGLang`) |
+| `src/data/` | Seed-dataset loaders (MMLU-Pro, ExploreToM, BrainTeaser, BBEH, Big-Math) and the chat log |
+| `tests/` | Unit tests for the workspace helpers in `fwo_algo.py` |
 
 ## Installation
 
@@ -49,19 +49,26 @@ from the Hugging Face Hub.
 
 ## Generate traces
 
-Single config (useful for testing):
+Production runs go through a config folder: `generate_exp_config.py` writes one config per seed
+dataset (from `default_config.yaml`) plus the launch and analysis scripts.
 
 ```bash
-python3 run_fwo.py --config default_config.yaml
+export OPENROUTER_API_KEY=...
+python3 generate_exp_config.py --data_path /path/to/seed_data --datasets brainteaser
+cd config_<date>_<time>_<commit>
+./run.sh            # one run_fwo.py process per config; logs go to ./logs
+./run_analysis.sh   # accuracy / judge scores per round and API cost -> ./analysis
 ```
 
-Production run over several datasets:
+`--data_path` is the folder that holds the seed datasets (`brainteaser/`, `mmlu_pro/`, `explore_tom/`,
+`big_math/`, `bbeh/`, saved with `save_to_disk`). `--datasets` takes any of `brainteaser`, `mmlu_pro`,
+`tom`, `big_math`, `bbeh_<task>`, or `all`. With the default config, each run uses 4 thinkers for 15
+rounds on samples 0–19 of the dataset; change `few_words.num_thinkers` and `data.sample` in
+`default_config.yaml` (or in the generated configs) for other settings. A single config can also be
+run directly:
 
 ```bash
-python3 generate_exp_config.py --data_path /path/to/seed_data --datasets mmlu_pro tom brainteaser big_math
-cd config_<date>_<time>_<commit>
-./run.sh            # launches one run_fwo.py process per dataset config
-./run_analysis.sh   # statistics of the generated data
+python3 run_fwo.py --config config_<...>/config_brainteaser.yaml --logdir logs
 ```
 
 Each sample writes a folder under `logs/.../trace_log/<sample_id>/` with:

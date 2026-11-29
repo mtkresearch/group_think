@@ -4,13 +4,13 @@ httpx
 openai==1.82.1
 rich
 datasets
-transformers   # tokenizers for post-processing; the `hf` model back-end also needs torch
+transformers   # tokenizers for post-processing
 math_verify
 latex2sympy2_extended
 numpy
 pandas
 tqdm
-# optional: trace viewer, analysis plots, tests
+# optional: trace viewer (gradio), run_analysis.py plots, tests
 gradio
 matplotlib
 seaborn

@@ -232,58 +232,14 @@ def update_config_for_dataset(base_config, dataset_name, dataset_info, data_path
 
 
 def copy_shell_scripts(output_dir):
-    """Copy and update shell scripts to the output directory"""
-    script_dir = Path(__file__).parent
-    
-    # Try to find shell scripts in configs_250825 directory first
-    configs_dir = script_dir / 'scripts/prod_gen'
-    
-    # Scripts to copy
-    scripts = ['run.sh', 'run_analysis.sh', 'run_filter.sh', 'run_inpsect_exec_time.sh']
-    
-    for script in scripts:
-        # First try configs_250825 directory, then current directory
-        src_path = configs_dir / script if configs_dir.exists() else script_dir / script
-        if src_path.exists():
-            dst_path = output_dir / script
-            shutil.copy2(src_path, dst_path)
-            # Make executable
+    """Copy the launch (run.sh) and analysis (run_analysis.sh/.py) scripts into the config folder."""
+    configs_dir = Path(__file__).parent / 'scripts/prod_gen'
+    for script in ['run.sh', 'run_analysis.sh', 'run_analysis.py']:
+        dst_path = output_dir / script
+        shutil.copy2(configs_dir / script, dst_path)
+        if script.endswith('.sh'):
             dst_path.chmod(0o755)
-            print(f"    Copied {script}")
-        else:
-            print(f"    Warning: {script} not found at {src_path}")
-    
-    # Copy analysis and filter scripts
-    analysis_scripts = ['run_analysis.py', 'run_filter.py']
-    for script in analysis_scripts:
-        # First try configs_250825 directory, then current directory
-        src_path = configs_dir / script if configs_dir.exists() else script_dir / script
-        if src_path.exists():
-            dst_path = output_dir / script
-            shutil.copy2(src_path, dst_path)
-            print(f"    Copied {script}")
-        else:
-            print(f"    Warning: {script} not found at {src_path}")
-
-
-def update_shell_scripts(output_dir):
-    """Update shell scripts to use correct paths"""
-    
-    # Update run_analysis.sh
-    analysis_script = output_dir / 'run_analysis.sh'
-    if analysis_script.exists():
-        content = analysis_script.read_text()
-        # Update to use local run_analysis.py
-        content = content.replace('python run_analysis.py', 'python ./run_analysis.py')
-        analysis_script.write_text(content)
-    
-    # Update run_filter.sh
-    filter_script = output_dir / 'run_filter.sh'
-    if filter_script.exists():
-        content = filter_script.read_text()
-        # Update to use local run_filter.py
-        content = content.replace('python run_filter.py', 'python ./run_filter.py')
-        filter_script.write_text(content)
+        print(f"    Copied {script}")
 
 
 def main():
@@ -360,10 +316,6 @@ def main():
     # Copy shell scripts
     print("Copying shell scripts...")
     copy_shell_scripts(output_dir)
-    
-    # Update shell scripts with correct paths
-    print("Updating shell scripts...")
-    update_shell_scripts(output_dir)
     
     print("\nConfiguration generation complete!")
     print(f"Output directory: {output_dir}")
