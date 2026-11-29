@@ -85,7 +85,6 @@ def _build_aligned_row(row: Dict[str, Any]) -> Dict[str, Any]:
         "group_traces": row.get("group_traces", {}),
         "evaluations": {},
         "predictions": row.get("predictions", []),
-        "metric": {"correct_at_k": row.get("correct_at_k"), "k": row.get("k")},
     }
 
 
@@ -93,14 +92,6 @@ def _stream_write_jsonl(aligned_path: str, obj: Dict[str, Any]):
     try:
         with open(aligned_path, "a", encoding="utf-8") as af:
             af.write(json.dumps(obj, ensure_ascii=False) + "\n")
-    except Exception:
-        pass
-
-
-def _stream_write_metric(metrics_path: str, metric_now: Dict[str, Any]):
-    try:
-        with open(metrics_path, "w", encoding="utf-8") as mf:
-            json.dump(metric_now, mf, ensure_ascii=False, indent=2)
     except Exception:
         pass
 
@@ -143,101 +134,8 @@ def build_prompt_gpqa(question: str, options: List[str], use_cot: bool = False) 
 
 
 ################################################################################
-# Answer extraction and normalization
+# Answer normalization (gold answers)
 ################################################################################
-
-BOXED_RE = re.compile(r"\\boxed\\{([^{}]+)\\}")
-
-def extract_last_boxed(text: str) -> Optional[str]:
-    if not text:
-        return None
-    matches = BOXED_RE.findall(text)
-    if matches:
-        return matches[-1].strip()
-    return None
-
-
-def normalize_latex_string(s: str) -> str:
-    if s is None:
-        return ""
-    s = s.strip()
-    m = BOXED_RE.search(s)
-    if m:
-        s = m.group(1)
-
-    s = re.sub(r"\\\\left", "", s)
-    s = re.sub(r"\\right", "", s)
-    s = re.sub(r"\\,", "", s)
-    s = re.sub(r"\\!", "", s)
-    s = re.sub(r"\$", "", s)
-    s = re.sub(r"\\%", "%", s)
-    s = re.sub(r"\\\\cdot", "*", s)
-    s = re.sub(r"\\times", "*", s)
-    s = re.sub(r"\\div", "/", s)
-    s = re.sub(r"\\text\{([^}]*)\}", r"\1", s)
-    s = re.sub(r"\\\(", "", s)
-    s = re.sub(r"\\\)", "", s)
-    s = re.sub(r"\\\[", "", s)
-    s = re.sub(r"\\\]", "", s)
-    s = re.sub(r"\.$", "", s)
-    s = re.sub(r"\s+", "", s)
-    return s
-
-def extract_math_answer_string(text: str) -> Optional[str]:
-    boxed = extract_last_boxed(text)
-    if boxed is not None:
-        return normalize_latex_string(boxed)
-    m = re.search(r"(?i)answer\s*[:\-]\s*([^\n]+)$", text or "")
-    if m:
-        return normalize_latex_string(m.group(1))
-    lines = [ln.strip() for ln in (text or "").splitlines() if ln.strip()]
-    if lines:
-        return normalize_latex_string(lines[-1])
-    return None
-
-def is_math_equal(pred: str, gold: str) -> bool:
-    p = normalize_latex_string(pred)
-    g = normalize_latex_string(gold)
-    if p == g:
-        return True
-    try:
-        import sympy as sp
-        try:
-            from sympy.parsing.latex import parse_latex as sympy_parse_latex
-            p_expr = sympy_parse_latex(p)
-            g_expr = sympy_parse_latex(g)
-        except Exception:
-            def to_sympy(s: str) -> str:
-                s2 = s
-                s2 = s2.replace("^", "**")
-                return s2
-            p_expr = sp.sympify(to_sympy(p))
-            g_expr = sp.sympify(to_sympy(g))
-        if p_expr.equals(g_expr):
-            return True
-        free = list((p_expr.free_symbols | g_expr.free_symbols))
-        if len(free) == 0:
-            return sp.simplify(p_expr - g_expr) == 0
-        return False
-    except Exception:
-        return False
-
-def extract_choice_letter_general(text: str, allowed_letters: List[str]) -> Optional[str]:
-    boxed = extract_last_boxed(text)
-    if boxed:
-        letter = boxed.strip().upper()
-        if letter in allowed_letters:
-            return letter
-    pattern = r"\b([" + "".join(allowed_letters) + r"])\b"
-    matches = re.findall(pattern, (text or "").upper())
-    if matches:
-        return matches[-1]
-    m = re.search(r"(?i)answer\s*[:\-]\s*([A-Z])\b", text or "")
-    if m:
-        cand = m.group(1).upper()
-        if cand in allowed_letters:
-            return cand
-    return None
 
 def normalize_short_answer(s: str) -> str:
     if s is None:
@@ -247,19 +145,6 @@ def normalize_short_answer(s: str) -> str:
     s = re.sub(r"[^a-z0-9]+", " ", s)
     tokens = [t for t in s.split() if t not in {"a", "an", "the"}]
     return " ".join(tokens)
-
-def extract_freeform_text_answer(text: str) -> Optional[str]:
-    boxed = extract_last_boxed(text)
-    if boxed:
-        return normalize_short_answer(boxed)
-    m = re.search(r"(?i)answer\s*[:\-]\s*([^\n]+)$", text or "")
-    if m:
-        return normalize_short_answer(m.group(1))
-    lines = [ln.strip() for ln in (text or "").splitlines() if ln.strip()]
-    if lines:
-        return normalize_short_answer(lines[-1])
-    return None
-
 
 ################################################################################
 # Dataset loading (from local disk)
@@ -480,38 +365,6 @@ def _run_inference(
 
 
 
-def pass_at_k_from_predictions(preds: List[Any], gold: Any, task: str) -> bool:
-    if task == "MATH":
-        if gold is None:
-            return False
-        for pred_txt in preds:
-            pred_str = extract_math_answer_string(pred_txt) or ""
-            if is_math_equal(pred_str, str(gold)):
-                return True
-        return False
-    elif task == "GPQA":
-        for pred_txt in preds:
-            letter = extract_gpqa_choice_letter(pred_txt)
-            if letter is not None and gold is not None and letter.strip().upper() == str(gold).strip().upper():
-                return True
-        return False
-    else:
-        raise ValueError(f"Unknown task: {task}")
-
-def extract_gpqa_choice_letter(text: str) -> Optional[str]:
-    boxed = extract_last_boxed(text)
-    if boxed:
-        letter = boxed.strip().upper()
-        if letter in ["A", "B", "C", "D"]:
-            return letter
-    matches = re.findall(r"\b([ABCD])\b", (text or "").upper())
-    if matches:
-        return matches[-1]
-    m = re.search(r"(?i)answer\s*[:\-]\s*([ABCD])\b", text or "")
-    if m:
-        return m.group(1).upper()
-    return None
-
 def evaluate_dataset(
     model,
     tokenizer,
@@ -525,7 +378,6 @@ def evaluate_dataset(
     system_prompt_override: Optional[str] = None,
     verbose: bool = False,
     aligned_path: Optional[str] = None,
-    metrics_path: Optional[str] = None,
     stream: bool = False,
     max_samples: int = -1,
     use_base_inference: bool = False,
@@ -535,8 +387,6 @@ def evaluate_dataset(
 ) -> Dict[str, Any]:
     _map_idx_to_ch = {i: c for i, c in enumerate("ABCDEFGHIJKLMNOPQRSTUVWXYZ")}
     results = []
-    correct_count = 0
-    processed = 0
     total = len(dataset)
     if max_samples > 0:
         total = min(total, max_samples)
@@ -658,42 +508,11 @@ def evaluate_dataset(
             batch_size=batch_size,
         )
 
-        # Compute correctness
-        if task_name in ["MATH", "GPQA"]:
-            is_correct = pass_at_k_from_predictions(pred_texts, gold_norm, task_name)
-        elif task_name in ["EXPLORETOM", "MMLU_PRO", "BRAINTEASER"]:
-            # Two modes: MC or Free-form fallback
-            if isinstance(gold_norm, dict) and "gold_letter" in gold_norm:
-                allowed = gold_norm["allowed"]
-                gold_letter = gold_norm["gold_letter"]
-                is_correct = False
-                for pred_txt in pred_texts:
-                    letter = extract_choice_letter_general(pred_txt, allowed)
-                    if letter is not None and letter == gold_letter:
-                        is_correct = True
-                        break
-            else:
-                gold_free = (gold_norm or {}).get("freeform")
-                is_correct = False
-                if gold_free:
-                    for pred_txt in pred_texts:
-                        pred = extract_freeform_text_answer(pred_txt)
-                        if pred and pred == gold_free:
-                            is_correct = True
-                            break
-                # If no gold, mark incorrect
-        else:
-            is_correct = False
-
-        correct_count += int(is_correct)
-        processed += 1
-
         row = {
             "index": idx,
             "task": task_name,
             "gold": gold_norm,
             "predictions": pred_texts,
-            "correct_at_k": bool(is_correct),
             "k": k,
             "usr_prompt": usr_prompt
         }
@@ -709,36 +528,11 @@ def evaluate_dataset(
             row["group_traces"] = group_traces_first_sample
         results.append(row)
 
-        # Stream aligned JSONL and iterative metrics
+        # Stream the aligned JSONL consumed by evaluate/
         if stream and aligned_path is not None:
             _stream_write_jsonl(aligned_path, _build_aligned_row(row))
 
-        if stream and metrics_path is not None:
-            n_eval_so_far = len(results)
-            metric_now = {
-                "task": task_name,
-                "num_examples": n_eval_so_far,
-                "pass_at_k": correct_count / n_eval_so_far if n_eval_so_far > 0 else 0.0,
-                "correct": correct_count,
-                "k": k,
-            }
-            _stream_write_metric(metrics_path, metric_now)
-
-        if verbose and processed % 25 == 0:
-            print(f"[{task_name}] Processed {processed}/{total} ... Running pass@{k}: {correct_count/processed:.4f}")
-
-    n_eval = len(results)
-    metric = {
-        "task": task_name,
-        "num_examples": n_eval,
-        "pass_at_k": correct_count / n_eval if n_eval > 0 else 0.0,
-        "correct": correct_count,
-        "k": k,
-    }
-    return {
-        "metric": metric,
-        "details": results,
-    }
+    return {"details": results}
 
 
 ################################################################################
@@ -762,7 +556,7 @@ def save_hyperparameters_report(args, output_dir: str):
 
 
 def parse_args():
-    ap = argparse.ArgumentParser(description="Evaluate a Group Think model or a base-model baseline with pass@k.")
+    ap = argparse.ArgumentParser(description="Run a Group Think model or a base-model baseline on the paper benchmarks.")
     ap.add_argument("--model_path", type=str, required=True, help="Group Think checkpoint or base model.")
     ap.add_argument("--data_dir", type=str, required=True,
                     help="Directory with one saved dataset (or JSON/JSONL) per benchmark: "
@@ -774,7 +568,7 @@ def parse_args():
     ap.add_argument("--num_paths", type=int, default=4, help="Number of thinkers (or parallel samples).")
     ap.add_argument("--max_path_tokens", type=int, default=512, help="Token budget per thinker.")
     ap.add_argument("--shift", type=int, default=3000, help="Position-id offset between thinkers (must match training).")
-    ap.add_argument("--k", type=int, default=1, help="pass@k (number of independent generations per example).")
+    ap.add_argument("--k", type=int, default=1, help="Independent generations per example (the paper uses 1).")
     ap.add_argument("--seeds", type=int, nargs="*", default=[42], help="Seeds for the k generations.")
     ap.add_argument("--system_prompt", type=str, default=None,
                     help="Override the system prompt (Group Think and single-chain CoT modes).")
@@ -809,16 +603,13 @@ def main():
         if name not in DATASETS:
             raise ValueError(f"Unknown dataset {name}. Valid: {list(DATASETS)}")
 
-    all_metrics = {}
-    summaries = []
     for outfile in names:
         task_name = DATASETS[outfile]
         ds = load_local_dataset(os.path.join(args.data_dir, outfile))
-        print(f"Evaluating {outfile} with pass@{args.k} ...")
+        print(f"Running {outfile} ...")
         start = time.time()
         aligned_path = os.path.join(args.output_dir, f"{outfile}_group_think_eval.jsonl")
         open(aligned_path, "w", encoding="utf-8").close()
-        metrics_path = os.path.join(args.output_dir, f"{outfile}_metrics.json")
         out = evaluate_dataset(
             model=model,
             tokenizer=tokenizer,
@@ -832,7 +623,6 @@ def main():
             system_prompt_override=args.system_prompt,
             verbose=args.verbose,
             aligned_path=aligned_path,
-            metrics_path=metrics_path,
             stream=True,
             max_samples=args.max_samples,
             use_base_inference=args.use_base_inference,
@@ -844,20 +634,7 @@ def main():
         with open(os.path.join(args.output_dir, f"{outfile}_details.jsonl"), "w", encoding="utf-8") as f:
             for row in out["details"]:
                 f.write(json.dumps(row, ensure_ascii=False) + "\n")
-        metrics = out["metric"]
-        metrics["elapsed_sec"] = elapsed
-        with open(metrics_path, "w", encoding="utf-8") as f:
-            json.dump(metrics, f, ensure_ascii=False, indent=2)
-        all_metrics[outfile] = metrics
-        summaries.append((outfile, metrics["pass_at_k"], metrics["num_examples"], elapsed))
-        print(f"{outfile}: pass@{args.k} = {metrics['pass_at_k']:.4f} ({metrics['correct']}/{metrics['num_examples']}), time={elapsed:.1f}s")
-
-    with open(os.path.join(args.output_dir, "summary.json"), "w", encoding="utf-8") as f:
-        json.dump(all_metrics, f, ensure_ascii=False, indent=2)
-
-    print("Done. Summary:")
-    for name, score, n, t in summaries:
-        print(f"- {name}: pass@{args.k}={score:.4f} (N={n}), time={t:.1f}s")
+        print(f"{outfile}: {len(out['details'])} examples, time={elapsed:.1f}s")
 
 
 if __name__ == "__main__":
