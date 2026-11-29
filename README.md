@@ -21,12 +21,14 @@ generated concurrently and adapt to each other at the token level.
 ```
 datagen/run_fwo.py ──► raw traces ──► datagen/postprocess/build_groupthink_4k.sh ──► GroupThink_4k
 
-training/train/train_*.sh ──► Group Think model
+GroupThink_4k + s1K-1.1 ──► training/data_prep/build_training_data.sh ──► SFT mix (GroupThink_4k/sft/)
+    ──► training/train/train_*.sh ──► Group Think model
     ──► training/inference/run_eval_benchmarks.sh ──► training/evaluate/run_evaluation.sh
     ──► training/evaluate/extract_all_scores.sh  (judge score, collaborativeness, repetition)
 ```
 
-You can skip data generation and download the released dataset:
+You can skip data generation and download the released dataset, which also contains the SFT mix
+used for training (`sft/qwen2.5`, `sft/llama3.3`):
 
 ```bash
 huggingface-cli download MediaTek-Research/GroupThink_4k --repo-type dataset --local-dir GroupThink_4k

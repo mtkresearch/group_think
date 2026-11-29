@@ -1,6 +1,7 @@
 # Group Think training, inference and evaluation
 
 ```
+data_prep/   Builds the SFT mix from s1K-1.1 and GroupThink_4k
 train/       SFT with the Group Think attention mask and position ids (Qwen2.5-32B, Llama-3.3-70B)
 inference/   Group Think decoding with a shared KV cache, and the benchmark runner (incl. baselines)
 evaluate/    Rule-based scores + LLM judge (collaborativeness, repetition, answer match) and aggregation
@@ -33,6 +34,33 @@ reserved tokens for Llama-3.3; their embeddings are initialised from the embeddi
 - **Loss**: on the whole sequence (prompt included).
 - Samples are consumed in order (no shuffling) so the curriculum of the training mix is preserved.
 
+## Training data
+
+The paper's training sets are in the dataset repo under `sft/`:
+
+```bash
+huggingface-cli download MediaTek-Research/GroupThink_4k --repo-type dataset --local-dir GroupThink_4k
+# GroupThink_4k/sft/qwen2.5   text column gt_flatten_Qwen2.5-0.5B-Instruct_thinker_id
+# GroupThink_4k/sft/llama3.3  text column gt_flatten_Llama-3.3-70B-Instruct_thinker_id
+```
+
+Both hold the same 20,000 samples in the same order: a curriculum of 20 blocks of 1,000 samples
+mixed from s1K-1.1 with one thinker, s1K-1.1 with two thinkers, and GroupThink_4k. The shares go
+from 0.9 / 0.1 / 0 to 0 / 0.3 / 0.7 on an exponential schedule. The two sets differ only in the chat
+template of the text. To rebuild them:
+
+```bash
+GROUPTHINK_4K=GroupThink_4k/data/train.jsonl bash data_prep/build_training_data.sh
+TOKENIZER=meta-llama/Llama-3.3-70B-Instruct GROUPTHINK_4K=GroupThink_4k/data/train.jsonl bash data_prep/build_training_data.sh
+```
+
+| Step | Script |
+|---|---|
+| s1K-1.1 → 6 single/dual-thinker variants, length filter 2,800 tokens per thinker | `data_prep/convert_s1k.py` |
+| → `s1k_1_thinker` (1,000) and `s1k_2_thinkers` (998) | `data_prep/build_s1k_sets.py` |
+| curriculum mix | `data_prep/mix_datasets.py` |
+| flatten with the chat template → HF dataset | `data_prep/convert_to_hf.py` |
+
 ## Train
 
 The trainer reads a HF dataset saved with `save_to_disk` that has a text column
@@ -40,8 +68,8 @@ The trainer reads a HF dataset saved with `save_to_disk` that has a text column
 (Llama) in the format above; override the column with `--text_field`.
 
 ```bash
-TRAIN_DATA=/path/to/hf_dataset bash train/train_qwen2.5_32b.sh
-TRAIN_DATA=/path/to/hf_dataset bash train/train_llama3.3_70b.sh
+TRAIN_DATA=GroupThink_4k/sft/qwen2.5  bash train/train_qwen2.5_32b.sh
+TRAIN_DATA=GroupThink_4k/sft/llama3.3 bash train/train_llama3.3_70b.sh
 ```
 
 Both scripts use one node with 8 GPUs (FSDP full shard, CPU-RAM-efficient loading), 1 epoch,
